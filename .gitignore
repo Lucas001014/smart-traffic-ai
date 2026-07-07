@@ -1,0 +1,7 @@
+node_modules/
+.iga/
+.DS_Store
+*.log
+.idea/
+.vscode/
+ppt/node_modules/

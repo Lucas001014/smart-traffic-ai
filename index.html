@@ -1,0 +1,2216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>城市网格路网协同系统 · AI智能交通</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg-deep: #0a0e1a;
+    --bg-panel: rgba(15, 22, 40, 0.85);
+    --border-glow: rgba(0, 212, 255, 0.3);
+    --cyan: #00d4ff;
+    --cyan-dim: rgba(0, 212, 255, 0.4);
+    --green: #00ff88;
+    --green-dim: rgba(0, 255, 136, 0.3);
+    --red: #ff3366;
+    --red-dim: rgba(255, 51, 102, 0.3);
+    --yellow: #ffcc00;
+    --yellow-dim: rgba(255, 204, 0, 0.3);
+    --purple: #a855f7;
+    --purple-dim: rgba(168, 85, 247, 0.3);
+    --text-primary: #e8f4ff;
+    --text-secondary: #8fa3bf;
+    --text-muted: #4a5f7a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', 'JetBrains Mono', monospace;
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background:
+      radial-gradient(ellipse at 20% 20%, rgba(0, 212, 255, 0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(168, 85, 247, 0.06) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 50%, rgba(0, 255, 136, 0.03) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image:
+      linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    padding: 16px;
+    max-width: 1920px;
+    margin: 0 auto;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glow);
+    border-radius: 10px;
+    backdrop-filter: blur(10px);
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .header::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.1), transparent);
+    animation: scanLine 4s infinite;
+  }
+
+  @keyframes scanLine {
+    0% { left: -100%; }
+    100% { left: 100%; }
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--cyan), var(--purple));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: 16px;
+    color: #0a0e1a;
+    box-shadow: 0 0 20px rgba(0, 212, 255, 0.4);
+  }
+
+  .logo-text h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    background: linear-gradient(90deg, var(--cyan), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .logo-text p {
+    font-size: 10px;
+    color: var(--text-secondary);
+    letter-spacing: 2px;
+    margin-top: 2px;
+  }
+
+  .header-stats {
+    display: flex;
+    gap: 28px;
+  }
+
+  .stat-mini {
+    text-align: center;
+  }
+
+  .stat-mini-value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--cyan);
+    text-shadow: 0 0 8px var(--cyan-dim);
+  }
+
+  .stat-mini-value.green { color: var(--green); text-shadow: 0 0 8px var(--green-dim); }
+  .stat-mini-value.purple { color: var(--purple); text-shadow: 0 0 8px var(--purple-dim); }
+  .stat-mini-value.yellow { color: var(--yellow); text-shadow: 0 0 8px var(--yellow-dim); }
+
+  .stat-mini-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 16px;
+  }
+
+  .left-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .city-view {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glow);
+    border-radius: 10px;
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+    padding: 16px;
+  }
+
+  .city-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: var(--cyan);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .city-title::before {
+    content: '';
+    width: 4px;
+    height: 14px;
+    background: linear-gradient(180deg, var(--cyan), var(--purple));
+    border-radius: 2px;
+  }
+
+  #cityCanvas {
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 212, 255, 0.2);
+    display: block;
+  }
+
+  .intersection-status {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .int-card {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(0, 212, 255, 0.15);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+    transition: all 0.3s;
+  }
+
+  .int-card.ns-green {
+    border-color: var(--green);
+    background: rgba(0, 255, 136, 0.08);
+  }
+
+  .int-card.ew-green {
+    border-color: var(--cyan);
+    background: rgba(0, 212, 255, 0.08);
+  }
+
+  .int-card.yellow {
+    border-color: var(--yellow);
+    background: rgba(255, 204, 0, 0.08);
+  }
+
+  .int-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+
+  .int-lights {
+    display: flex;
+    justify-content: space-around;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  
+  .int-light-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  
+  .int-light-label {
+    font-size: 9px;
+    color: var(--text-muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .int-light {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: rgba(50, 50, 50, 0.5);
+  }
+
+  .int-light.red { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .int-light.yellow { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+  .int-light.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  .int-info {
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  .int-vehicles {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--cyan);
+    margin-top: 4px;
+  }
+
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glow);
+    border-radius: 10px;
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(0, 212, 255, 0.15);
+  }
+
+  .panel-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: var(--cyan);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title::before {
+    content: '';
+    width: 3px;
+    height: 12px;
+    background: linear-gradient(180deg, var(--cyan), var(--purple));
+    border-radius: 2px;
+  }
+
+  .panel-body {
+    padding: 14px 16px;
+  }
+
+  .comm-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .comm-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 6px;
+    padding: 8px 12px;
+  }
+
+  .comm-label {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .comm-status {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--green);
+  }
+
+  .comm-status.active {
+    color: var(--green);
+    animation: blink 1s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .decision-log {
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 6px;
+    padding: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    max-height: 100px;
+    overflow-y: auto;
+    color: var(--text-secondary);
+    line-height: 1.7;
+  }
+
+  .log-item {
+    display: flex;
+    gap: 6px;
+  }
+
+  .log-time { color: var(--text-muted); flex-shrink: 0; }
+  .log-msg { color: var(--green); }
+  .log-msg.warning { color: var(--yellow); }
+  .log-msg.signal { color: var(--purple); }
+  .log-msg.alert { color: var(--red); }
+
+  .spawn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .spawn-btn {
+    padding: 10px 8px;
+    border: 1px solid rgba(0, 212, 255, 0.2);
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--text-secondary);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 10px;
+    font-family: inherit;
+    transition: all 0.3s;
+    letter-spacing: 0.5px;
+    text-align: center;
+  }
+
+  .spawn-btn:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: rgba(0, 212, 255, 0.1);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-card {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 6px;
+    padding: 8px;
+    text-align: center;
+  }
+
+  .stat-card-value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--cyan);
+  }
+
+  .stat-card-label {
+    font-size: 9px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .control-group {
+    margin-bottom: 12px;
+  }
+
+  .control-label {
+    font-size: 10px;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  .control-label span:last-child {
+    color: var(--cyan);
+    font-weight: 600;
+  }
+
+  .slider {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.4);
+    outline: none;
+  }
+
+  .slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--cyan), var(--purple));
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(0, 212, 255, 0.5);
+  }
+
+  .action-btns {
+    display: flex;
+    gap: 8px;
+  }
+
+  .action-btn {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    letter-spacing: 1px;
+  }
+
+  .action-btn.primary {
+    background: linear-gradient(135deg, var(--cyan), var(--purple));
+    color: #0a0e1a;
+  }
+
+  .action-btn.secondary {
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--text-secondary);
+    border: 1px solid rgba(0, 212, 255, 0.2);
+  }
+
+  .web3-section {
+    background: var(--bg-panel);
+    border: 1px solid var(--purple-dim);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+
+  .web3-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: var(--purple);
+    margin-bottom: 10px;
+  }
+
+  .web3-chain {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 4px 0;
+  }
+
+  .block-item {
+    flex-shrink: 0;
+    width: 100px;
+    padding: 8px;
+    background: rgba(168, 85, 247, 0.1);
+    border: 1px solid var(--purple-dim);
+    border-radius: 5px;
+  }
+
+  .block-item.latest {
+    border-color: var(--purple);
+    box-shadow: 0 0 8px var(--purple-dim);
+  }
+
+  .block-id {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    color: var(--purple);
+    font-weight: 600;
+  }
+
+  .block-hash {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px;
+    color: var(--text-muted);
+    margin-top: 3px;
+    word-break: break-all;
+  }
+
+  .block-data {
+    font-size: 9px;
+    color: var(--text-secondary);
+    margin-top: 3px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--text-muted);
+    border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">AI</div>
+      <div class="logo-text">
+        <h1>城市网格路网协同系统</h1>
+        <p>2横2纵 · 多路口协同 · AI智能调度</p>
+      </div>
+    </div>
+    <div class="header-stats">
+      <div class="stat-mini">
+        <div class="stat-mini-value green" id="totalVehicles">0</div>
+        <div class="stat-mini-label">在途车辆</div>
+      </div>
+      <div class="stat-mini">
+        <div class="stat-mini-value" id="passedVehicles">0</div>
+        <div class="stat-mini-label">已通行</div>
+      </div>
+      <div class="stat-mini">
+        <div class="stat-mini-value yellow" id="avgWait">0</div>
+        <div class="stat-mini-label">平均等待秒</div>
+      </div>
+      <div class="stat-mini">
+        <div class="stat-mini-value purple" id="coordination">0</div>
+        <div class="stat-mini-label">协同次数</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <div class="left-col">
+      <div class="city-view">
+        <div class="city-title">城市路网数字孪生视图</div>
+        <canvas id="cityCanvas" width="900" height="600"></canvas>
+        
+        <div class="intersection-status">
+          <div class="int-card" id="int-NW">
+            <div class="int-name">西北路口</div>
+            <div class="int-lights">
+              <div class="int-light-group">
+                <div class="int-light" id="lightNW-ns"></div>
+                <div class="int-light-label">南北</div>
+              </div>
+              <div class="int-light-group">
+                <div class="int-light" id="lightNW-ew"></div>
+                <div class="int-light-label">东西</div>
+              </div>
+            </div>
+            <div class="int-info" id="infoNW">绿灯</div>
+            <div class="int-vehicles" id="vehNW">等待: 0</div>
+          </div>
+          <div class="int-card" id="int-NE">
+            <div class="int-name">东北路口</div>
+            <div class="int-lights">
+              <div class="int-light-group">
+                <div class="int-light" id="lightNE-ns"></div>
+                <div class="int-light-label">南北</div>
+              </div>
+              <div class="int-light-group">
+                <div class="int-light" id="lightNE-ew"></div>
+                <div class="int-light-label">东西</div>
+              </div>
+            </div>
+            <div class="int-info" id="infoNE">绿灯</div>
+            <div class="int-vehicles" id="vehNE">等待: 0</div>
+          </div>
+          <div class="int-card" id="int-SW">
+            <div class="int-name">西南路口</div>
+            <div class="int-lights">
+              <div class="int-light-group">
+                <div class="int-light" id="lightSW-ns"></div>
+                <div class="int-light-label">南北</div>
+              </div>
+              <div class="int-light-group">
+                <div class="int-light" id="lightSW-ew"></div>
+                <div class="int-light-label">东西</div>
+              </div>
+            </div>
+            <div class="int-info" id="infoSW">绿灯</div>
+            <div class="int-vehicles" id="vehSW">等待: 0</div>
+          </div>
+          <div class="int-card" id="int-SE">
+            <div class="int-name">东南路口</div>
+            <div class="int-lights">
+              <div class="int-light-group">
+                <div class="int-light" id="lightSE-ns"></div>
+                <div class="int-light-label">南北</div>
+              </div>
+              <div class="int-light-group">
+                <div class="int-light" id="lightSE-ew"></div>
+                <div class="int-light-label">东西</div>
+              </div>
+            </div>
+            <div class="int-info" id="infoSE">绿灯</div>
+            <div class="int-vehicles" id="vehSE">等待: 0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="web3-section">
+        <div class="web3-title">Web3 可信协同数据链</div>
+        <div class="web3-chain" id="web3Chain"></div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">路口协同状态</div>
+        </div>
+        <div class="panel-body">
+          <div class="comm-flow">
+            <div class="comm-row">
+              <span class="comm-label">西北-东北协同</span>
+              <span class="comm-status" id="comm1">在线</span>
+            </div>
+            <div class="comm-row">
+              <span class="comm-label">西北-西南协同</span>
+              <span class="comm-status" id="comm2">在线</span>
+            </div>
+            <div class="comm-row">
+              <span class="comm-label">东北-东南协同</span>
+              <span class="comm-status" id="comm3">在线</span>
+            </div>
+            <div class="comm-row">
+              <span class="comm-label">西南-东南协同</span>
+              <span class="comm-status" id="comm4">在线</span>
+            </div>
+          </div>
+          <div class="decision-log" id="decisionLog">
+            <div class="log-item">
+              <span class="log-time">[00:00]</span>
+              <span class="log-msg">系统初始化 · 4个路口在线</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">车辆调度</div>
+        </div>
+        <div class="panel-body">
+          <div class="spawn-grid">
+            <button class="spawn-btn" onclick="spawnVehicle('W', 'N', 'straight')">→ 西行 北横</button>
+            <button class="spawn-btn" onclick="spawnVehicle('E', 'N', 'straight')">← 东行 北横</button>
+            <button class="spawn-btn" onclick="spawnVehicle('S', 'W', 'straight')">↑ 北行 西纵</button>
+            <button class="spawn-btn" onclick="spawnVehicle('N', 'W', 'straight')">↓ 南行 西纵</button>
+            <button class="spawn-btn" onclick="spawnVehicle('W', 'S', 'straight')">→ 西行 南横</button>
+            <button class="spawn-btn" onclick="spawnVehicle('E', 'S', 'straight')">← 东行 南横</button>
+            <button class="spawn-btn" onclick="spawnVehicle('S', 'E', 'straight')">↑ 北行 东纵</button>
+            <button class="spawn-btn" onclick="spawnVehicle('N', 'E', 'straight')">↓ 南行 东纵</button>
+          </div>
+          <div style="margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button class="spawn-btn" onclick="spawnBatch()">🚗 批量发车</button>
+            <button class="spawn-btn" onclick="spawnRandom()">🎲 随机车流</button>
+          </div>
+          <div style="margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button class="spawn-btn" onclick="spawnTurning('left')">↰ 左转车流</button>
+            <button class="spawn-btn" onclick="spawnTurning('right')">↱ 右转车流</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">运行统计</div>
+        </div>
+        <div class="panel-body">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-card-value" id="passRate">0</div>
+              <div class="stat-card-label">通行率 %</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-value green" id="greenTime">0</div>
+              <div class="stat-card-label">绿波时长 s</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-value" id="savedTime">0</div>
+              <div class="stat-card-label">节省时间 s</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-value yellow" id="congestion">0</div>
+              <div class="stat-card-label">拥堵指数</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">仿真控制</div>
+        </div>
+        <div class="panel-body">
+          <div class="control-group">
+            <div class="control-label">
+              <span>仿真速度</span>
+              <span id="speedValue">1x</span>
+            </div>
+            <input type="range" class="slider" id="speedSlider" min="1" max="5" value="1" oninput="updateSpeed()">
+          </div>
+          <div class="control-group">
+            <div class="control-label">
+              <span>车流密度</span>
+              <span id="densityValue">中</span>
+            </div>
+            <input type="range" class="slider" id="densitySlider" min="1" max="5" value="2" oninput="updateDensity()">
+          </div>
+          <div class="action-btns">
+            <button class="action-btn primary" id="pauseBtn" onclick="togglePause()">暂停</button>
+            <button class="action-btn secondary" onclick="resetSimulation()">重置</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 路网配置 =====
+const canvas = document.getElementById('cityCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+
+// 道路配置
+const ROAD_WIDTH = 100;
+const LANE_WIDTH = 22;
+const LANES_PER_DIRECTION = 2;
+
+// 2横2纵道路位置
+const H_ROADS = [200, 420]; // 横向道路Y坐标（北横路、南横路）
+const V_ROADS = [280, 620]; // 纵向道路X坐标（西纵路、东纵路）
+
+// 4个交叉路口
+const INTERSECTIONS = {
+  'NW': { x: V_ROADS[0], y: H_ROADS[0], name: '西北路口' },
+  'NE': { x: V_ROADS[1], y: H_ROADS[0], name: '东北路口' },
+  'SW': { x: V_ROADS[0], y: H_ROADS[1], name: '西南路口' },
+  'SE': { x: V_ROADS[1], y: H_ROADS[1], name: '东南路口' }
+};
+
+const INT_NAMES = ['NW', 'NE', 'SW', 'SE'];
+
+// ===== 状态变量 =====
+let simulationSpeed = 1;
+let trafficDensity = 2;
+let isPaused = false;
+let vehicles = [];
+let totalPassed = 0;
+let totalWaitTime = 0;
+let waitSamples = 0;
+let coordinationCount = 0;
+let logs = [];
+let blocks = [];
+let blockTimer = 0;
+let autoSpawnTimer = 0;
+let greenWaveTime = 0;
+let totalSimulationTime = 0;
+
+// 路口信号状态
+let intersectionStates = {};
+
+// ===== 初始化路口 =====
+function initIntersections() {
+  INT_NAMES.forEach(name => {
+    intersectionStates[name] = {
+      name: name,
+      nsPhase: 'green', // green, yellow, red
+      ewPhase: 'red',
+      nsTimer: -1,
+      ewTimer: -1,
+      currentPhase: 'NS', // NS or EW
+      phaseState: 'green', // green, yellow, allred
+      phaseTimer: 30,
+      waitingNS: 0,
+      waitingEW: 0,
+      incomingVehicles: []
+    };
+  });
+  
+  // 初始状态：所有路口NS绿灯，EW红灯
+  INT_NAMES.forEach(name => {
+    intersectionStates[name].phaseState = 'green';
+    intersectionStates[name].currentPhase = 'NS';
+    intersectionStates[name].phaseTimer = 25;
+  });
+}
+
+// ===== 车辆生成 =====
+// from: 驶入方向 W(从西入向东行) E(从东入向西行) S(从南入向北行) N(从北入向南行)
+// road: 道路编号 N(北横路) S(南横路) W(西纵路) E(东纵路)
+// turnType: straight(直行) left(左转) right(右转)
+function spawnVehicle(from, road, turnType) {
+  let x, y, dir, targetIntersections;
+  
+  const colors = ['#4a9eff', '#ff6b6b', '#51cf66', '#ffd43b', '#cc5de8', '#ff922b', '#74c0fc', '#63e6be', '#ffa8a8'];
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  
+  const laneIndex = Math.floor(Math.random() * LANES_PER_DIRECTION);
+  const laneOffset = (laneIndex + 0.5) * LANE_WIDTH;
+  
+  if (from === 'W') {
+    x = -30;
+    dir = 'E';
+    if (road === 'N') {
+      y = H_ROADS[0] - LANES_PER_DIRECTION * LANE_WIDTH + laneOffset;
+      targetIntersections = ['NW', 'NE'];
+    } else {
+      y = H_ROADS[1] - LANES_PER_DIRECTION * LANE_WIDTH + laneOffset;
+      targetIntersections = ['SW', 'SE'];
+    }
+  } else if (from === 'E') {
+    x = W + 30;
+    dir = 'W';
+    if (road === 'N') {
+      y = H_ROADS[0] + LANES_PER_DIRECTION * LANE_WIDTH - laneOffset;
+      targetIntersections = ['NE', 'NW'];
+    } else {
+      y = H_ROADS[1] + LANES_PER_DIRECTION * LANE_WIDTH - laneOffset;
+      targetIntersections = ['SE', 'SW'];
+    }
+  } else if (from === 'S') {
+    y = H + 30;
+    dir = 'N';
+    if (road === 'W') {
+      x = V_ROADS[0] - LANES_PER_DIRECTION * LANE_WIDTH + laneOffset;
+      targetIntersections = ['SW', 'NW'];
+    } else {
+      x = V_ROADS[1] - LANES_PER_DIRECTION * LANE_WIDTH + laneOffset;
+      targetIntersections = ['SE', 'NE'];
+    }
+  } else if (from === 'N') {
+    y = -30;
+    dir = 'S';
+    if (road === 'W') {
+      x = V_ROADS[0] + LANES_PER_DIRECTION * LANE_WIDTH - laneOffset;
+      targetIntersections = ['NW', 'SW'];
+    } else {
+      x = V_ROADS[1] + LANES_PER_DIRECTION * LANE_WIDTH - laneOffset;
+      targetIntersections = ['NE', 'SE'];
+    }
+  }
+  
+  const vehicle = {
+    id: 'V' + Date.now() + Math.random().toString(36).substr(2, 4),
+    x, y,
+    dir,
+    speed: 1.8 + Math.random() * 0.6,
+    baseSpeed: 1.8 + Math.random() * 0.6,
+    color,
+    status: 'moving',
+    waitStartTime: 0,
+    totalWait: 0,
+    currentIntersection: 0,
+    targetIntersections: [...targetIntersections],
+    turnType,
+    turnProgress: 0,
+    isTurning: false,
+    turnCenter: null,
+    turnStartDir: null,
+    turnEndDir: null,
+    passedCurrent: false,
+    hasNotified: [],
+    laneIndex: laneIndex
+  };
+  
+  vehicles.push(vehicle);
+  addLog(`车辆 ${vehicle.id.substr(0, 5)} 驶入 → ${getDirText(dir)} ${turnType === 'straight' ? '直行' : turnType === 'left' ? '左转' : '右转'}`, 'signal');
+  
+  notifyDownstreamIntersections(vehicle);
+}
+
+function getDirText(dir) {
+  const map = { 'E': '东行', 'W': '西行', 'N': '北行', 'S': '南行' };
+  return map[dir] || dir;
+}
+
+function spawnTurning(turnType) {
+  const options = [
+    ['W', 'N', turnType],
+    ['E', 'N', turnType],
+    ['W', 'S', turnType],
+    ['E', 'S', turnType],
+    ['S', 'W', turnType],
+    ['N', 'W', turnType],
+    ['S', 'E', turnType],
+    ['N', 'E', turnType]
+  ];
+  for (let i = 0; i < 3; i++) {
+    setTimeout(() => {
+      const opt = options[Math.floor(Math.random() * options.length)];
+      spawnVehicle(opt[0], opt[1], opt[2]);
+    }, i * 400);
+  }
+}
+
+function spawnBatch() {
+  for (let i = 0; i < 6; i++) {
+    setTimeout(() => {
+      spawnRandom();
+    }, i * 250);
+  }
+}
+
+function spawnRandom() {
+  const options = [
+    ['W', 'N', 'straight'],
+    ['E', 'N', 'straight'],
+    ['W', 'S', 'straight'],
+    ['E', 'S', 'straight'],
+    ['S', 'W', 'straight'],
+    ['N', 'W', 'straight'],
+    ['S', 'E', 'straight'],
+    ['N', 'E', 'straight'],
+    ['W', 'N', 'left'],
+    ['W', 'N', 'right'],
+    ['E', 'N', 'left'],
+    ['E', 'N', 'right'],
+    ['S', 'W', 'left'],
+    ['S', 'W', 'right'],
+    ['N', 'W', 'left'],
+    ['N', 'W', 'right']
+  ];
+  const opt = options[Math.floor(Math.random() * options.length)];
+  spawnVehicle(opt[0], opt[1], opt[2]);
+}
+
+// ===== 通知下游路口 =====
+function notifyDownstreamIntersections(vehicle) {
+  if (vehicle.targetIntersections.length > 0) {
+    const intName = vehicle.targetIntersections[0];
+    if (!vehicle.hasNotified.includes(intName)) {
+      vehicle.hasNotified.push(intName);
+      const state = intersectionStates[intName];
+      const distance = calculateDistance(vehicle, intName);
+      const eta = distance / (vehicle.speed * 60);
+      
+      state.incomingVehicles.push({
+        vehicleId: vehicle.id,
+        eta: eta,
+        direction: vehicle.dir
+      });
+      
+      coordinationCount++;
+      document.getElementById('coordination').textContent = coordinationCount;
+      
+      requestGreenWave(intName, vehicle.dir, eta);
+    }
+  }
+}
+
+function calculateDistance(vehicle, intName) {
+  const int = INTERSECTIONS[intName];
+  if (vehicle.dir === 'E') return Math.max(0, int.x - vehicle.x);
+  if (vehicle.dir === 'W') return Math.max(0, vehicle.x - int.x);
+  if (vehicle.dir === 'N') return Math.max(0, vehicle.y - int.y);
+  if (vehicle.dir === 'S') return Math.max(0, int.y - vehicle.y);
+  return 999;
+}
+
+// ===== 绿波带请求 =====
+function requestGreenWave(intName, direction, eta) {
+  const state = intersectionStates[intName];
+  const isNS = (direction === 'N' || direction === 'S');
+  const targetPhase = isNS ? 'NS' : 'EW';
+  
+  if (state.currentPhase === targetPhase && state.phaseState === 'green') {
+    return;
+  }
+  
+  const currentPhaseIsSame = state.currentPhase === targetPhase;
+  
+  if (currentPhaseIsSame && state.phaseState === 'yellow') {
+    return;
+  }
+  
+  const switchDelay = 4;
+  const optimalSwitchTime = eta - switchDelay;
+  
+  if (optimalSwitchTime <= 0) {
+    if (state.phaseState !== 'yellow' && state.phaseState !== 'allred') {
+      switchPhase(intName, targetPhase);
+      addLog(`路口${intName} 紧急切换 → ${isNS ? '南北' : '东西'}绿灯`, 'warning');
+    }
+  } else {
+    const timeoutMs = optimalSwitchTime * 1000;
+    const switchId = 'gw_' + intName + '_' + Date.now();
+    
+    setTimeout(() => {
+      const s = intersectionStates[intName];
+      const hasIncoming = s.incomingVehicles.some(v => 
+        (isNS && (v.direction === 'N' || v.direction === 'S')) ||
+        (!isNS && (v.direction === 'E' || v.direction === 'W'))
+      );
+      if (hasIncoming && s.currentPhase !== targetPhase && s.phaseState === 'green') {
+        switchPhase(intName, targetPhase);
+        addLog(`路口${intName} 绿波触发 → ${isNS ? '南北' : '东西'}绿灯`, 'signal');
+        triggerGreenWaveCoordination(intName, targetPhase);
+      }
+    }, timeoutMs / simulationSpeed);
+  }
+}
+
+function triggerGreenWaveCoordination(intName, phase) {
+  const adjacents = {
+    'NW': [['NE', 'E'], ['SW', 'S']],
+    'NE': [['NW', 'W'], ['SE', 'S']],
+    'SW': [['NW', 'N'], ['SE', 'E']],
+    'SE': [['NE', 'N'], ['SW', 'W']]
+  };
+  
+  const isNS = phase === 'NS';
+  
+  adjacents[intName].forEach(([adj, direction]) => {
+    const shouldSync = 
+      (isNS && (direction === 'N' || direction === 'S')) ||
+      (!isNS && (direction === 'E' || direction === 'W'));
+    
+    if (shouldSync) {
+      const adjState = intersectionStates[adj];
+      if (adjState.currentPhase !== phase && adjState.phaseState === 'green') {
+        setTimeout(() => {
+          const s = intersectionStates[adj];
+          if (s.incomingVehicles.length > 0 || s.waitingNS + s.waitingEW > 0) {
+            switchPhase(adj, phase);
+            addLog(`路口${adj} 绿波联动 → 同步${isNS ? '南北' : '东西'}绿灯`, 'signal');
+          }
+        }, 800 / simulationSpeed);
+      }
+    }
+  });
+}
+
+// ===== 切换相位 =====
+function switchPhase(intName, targetPhase) {
+  const state = intersectionStates[intName];
+  if (state.currentPhase === targetPhase && state.phaseState === 'green') return;
+  if (state.phaseState === 'yellow' || state.phaseState === 'allred') return;
+  
+  state.phaseState = 'yellow';
+  state.phaseTimer = 3;
+  addLog(`路口${intName} → 黄灯(3秒)`, 'warning');
+  
+  setTimeout(() => {
+    state.phaseState = 'allred';
+    state.phaseTimer = 1;
+    
+    setTimeout(() => {
+      state.currentPhase = targetPhase;
+      state.phaseState = 'green';
+      state.phaseTimer = 20;
+      addLog(`路口${intName} → ${targetPhase === 'NS' ? '南北' : '东西'}绿灯`, 'msg');
+    }, 1000 / simulationSpeed);
+  }, 3000 / simulationSpeed);
+}
+
+// ===== 车辆更新 =====
+function updateVehicles(dt) {
+  for (let i = vehicles.length - 1; i >= 0; i--) {
+    const v = vehicles[i];
+    
+    if (v.x < -80 || v.x > W + 80 || v.y < -80 || v.y > H + 80) {
+      totalPassed++;
+      waitSamples++;
+      totalWaitTime += v.totalWait;
+      vehicles.splice(i, 1);
+      continue;
+    }
+    
+    const nextInt = findNextIntersection(v);
+    
+    if (!v.isTurning && nextInt) {
+      const state = intersectionStates[nextInt];
+      const intPos = INTERSECTIONS[nextInt];
+      
+      const isNS = (v.dir === 'N' || v.dir === 'S');
+      let distToStop = getDistanceToStopLine(v, intPos);
+      
+      const isGreen = state.phaseState === 'green' && 
+        ((isNS && state.currentPhase === 'NS') || (!isNS && state.currentPhase === 'EW'));
+      const isYellow = state.phaseState === 'yellow';
+      const isRed = !isGreen && !isYellow;
+      
+      const passedStopLine = distToStop < 0;
+      const canStopSafely = distToStop > 25;
+      
+      if (isRed && !passedStopLine) {
+        if (distToStop < 45 && distToStop > 0) {
+          if (v.status !== 'waiting') {
+            v.status = 'waiting';
+            v.waitStartTime = Date.now();
+            if (isNS) state.waitingNS++;
+            else state.waitingEW++;
+          }
+          continue;
+        }
+      }
+      
+      if (isYellow && !passedStopLine && canStopSafely) {
+        if (distToStop < 45 && distToStop > 0) {
+          if (v.status !== 'waiting') {
+            v.status = 'waiting';
+            v.waitStartTime = Date.now();
+            if (isNS) state.waitingNS++;
+            else state.waitingEW++;
+          }
+          continue;
+        }
+      }
+    }
+    
+    if (!v.isTurning && v.status !== 'waiting') {
+      const frontVehicle = findFrontVehicle(v);
+      const nextInt = findNextIntersection(v);
+      const state = nextInt ? intersectionStates[nextInt] : null;
+      const intPos = nextInt ? INTERSECTIONS[nextInt] : null;
+      
+      let stopDistance = Infinity;
+      
+      if (state && intPos) {
+        const isNS = (v.dir === 'N' || v.dir === 'S');
+        const isGreen = state.phaseState === 'green' && 
+          ((isNS && state.currentPhase === 'NS') || (!isNS && state.currentPhase === 'EW'));
+        
+        if (!isGreen) {
+          const distToStop = getDistanceToStopLine(v, intPos);
+          if (distToStop > 0) {
+            stopDistance = distToStop;
+          }
+        }
+      }
+      
+      if (frontVehicle) {
+        const dist = getDistanceBetween(v, frontVehicle);
+        const safeDistance = 32;
+        
+        if (dist < safeDistance && dist < stopDistance) {
+          v.speed = Math.max(0.3, frontVehicle.speed * 0.75);
+        } else if (stopDistance < safeDistance * 2 && stopDistance > 0) {
+          const decelFactor = Math.max(0.3, stopDistance / (safeDistance * 2));
+          v.speed = v.baseSpeed * decelFactor;
+        } else {
+          v.speed = v.baseSpeed;
+        }
+      } else if (stopDistance < 60 && stopDistance > 0) {
+        const decelFactor = Math.max(0.2, stopDistance / 60);
+        v.speed = v.baseSpeed * decelFactor;
+      } else {
+        v.speed = v.baseSpeed;
+      }
+    }
+    
+    if (v.status === 'waiting') {
+      const waitDur = (Date.now() - v.waitStartTime) / 1000 * simulationSpeed;
+      v.totalWait += waitDur;
+      v.status = 'moving';
+      v.speed = v.baseSpeed;
+      if (nextInt) {
+        const state = intersectionStates[nextInt];
+        const isNS = (v.dir === 'N' || v.dir === 'S');
+        if (isNS) state.waitingNS--;
+        else state.waitingEW--;
+      }
+    }
+    
+    if (nextInt && isAtIntersectionCenter(v, nextInt) && !v.isTurning) {
+      if (v.turnType !== 'straight' && !v.passedCurrent) {
+        startTurn(v, nextInt);
+      }
+    }
+    
+    if (v.isTurning) {
+      updateTurn(v, dt);
+    } else {
+      const speed = v.speed * dt * 60 * simulationSpeed;
+      switch(v.dir) {
+        case 'E': v.x += speed; break;
+        case 'W': v.x -= speed; break;
+        case 'N': v.y -= speed; break;
+        case 'S': v.y += speed; break;
+      }
+    }
+    
+    if (nextInt && hasPassedIntersection(v, nextInt) && !v.passedCurrent) {
+      v.passedCurrent = true;
+      v.currentIntersection++;
+      
+      const state = intersectionStates[nextInt];
+      state.incomingVehicles = state.incomingVehicles.filter(vh => vh.vehicleId !== v.id);
+      
+      notifyDownstreamIntersections(v);
+    }
+  }
+}
+
+function findFrontVehicle(v) {
+  let minDist = Infinity;
+  let front = null;
+  
+  for (const other of vehicles) {
+    if (other.id === v.id) continue;
+    if (other.dir !== v.dir) continue;
+    
+    let sameLane = false;
+    if (v.dir === 'E' || v.dir === 'W') {
+      sameLane = Math.abs(v.y - other.y) < LANE_WIDTH * 0.6;
+    } else {
+      sameLane = Math.abs(v.x - other.x) < LANE_WIDTH * 0.6;
+    }
+    
+    if (!sameLane) continue;
+    
+    let dist = 0;
+    if (v.dir === 'E') dist = other.x - v.x;
+    else if (v.dir === 'W') dist = v.x - other.x;
+    else if (v.dir === 'N') dist = v.y - other.y;
+    else if (v.dir === 'S') dist = other.y - v.y;
+    
+    if (dist > 0 && dist < minDist) {
+      minDist = dist;
+      front = other;
+    }
+  }
+  
+  return front;
+}
+
+function getDistanceBetween(v1, v2) {
+  if (v1.dir === 'E' || v1.dir === 'W') {
+    return Math.abs(v1.x - v2.x);
+  } else {
+    return Math.abs(v1.y - v2.y);
+  }
+}
+
+function getDistanceToStopLine(v, intPos) {
+  const stopLineOffset = 5;
+  if (v.dir === 'E') return intPos.x - ROAD_WIDTH/2 - stopLineOffset - v.x;
+  if (v.dir === 'W') return v.x - (intPos.x + ROAD_WIDTH/2 + stopLineOffset);
+  if (v.dir === 'N') return v.y - (intPos.y + ROAD_WIDTH/2 + stopLineOffset);
+  if (v.dir === 'S') return intPos.y - ROAD_WIDTH/2 - stopLineOffset - v.y;
+  return 999;
+}
+
+function findNextIntersection(v) {
+  for (let i = v.currentIntersection; i < v.targetIntersections.length; i++) {
+    const intName = v.targetIntersections[i];
+    const int = INTERSECTIONS[intName];
+    
+    let dist;
+    if (v.dir === 'E') dist = int.x - v.x;
+    else if (v.dir === 'W') dist = v.x - int.x;
+    else if (v.dir === 'N') dist = v.y - int.y;
+    else if (v.dir === 'S') dist = int.y - v.y;
+    
+    if (dist > -ROAD_WIDTH) return intName;
+  }
+  return null;
+}
+
+function isAtIntersectionCenter(v, intName) {
+  const int = INTERSECTIONS[intName];
+  const threshold = LANE_WIDTH;
+  return Math.abs(v.x - int.x) < threshold && Math.abs(v.y - int.y) < threshold;
+}
+
+function hasPassedIntersection(v, intName) {
+  const int = INTERSECTIONS[intName];
+  if (v.dir === 'E') return v.x > int.x + ROAD_WIDTH/2;
+  if (v.dir === 'W') return v.x < int.x - ROAD_WIDTH/2;
+  if (v.dir === 'N') return v.y < int.y - ROAD_WIDTH/2;
+  if (v.dir === 'S') return v.y > int.y + ROAD_WIDTH/2;
+  return false;
+}
+
+function isInIntersection(v, intName) {
+  const int = INTERSECTIONS[intName];
+  return Math.abs(v.x - int.x) < ROAD_WIDTH/2 + 5 &&
+         Math.abs(v.y - int.y) < ROAD_WIDTH/2 + 5;
+}
+
+function startTurn(v, intName) {
+  const int = INTERSECTIONS[intName];
+  v.isTurning = true;
+  v.turnProgress = 0;
+  v.turnCenter = { x: int.x, y: int.y };
+  
+  if (v.turnType === 'right') {
+    const dirMap = { 'E': 'S', 'S': 'W', 'W': 'N', 'N': 'E' };
+    v.turnStartDir = v.dir;
+    v.turnEndDir = dirMap[v.dir];
+    v.turnStartPos = { x: v.x, y: v.y };
+    v.turnEndPos = calculateTurnEndPosition(int, v.dir, v.turnType, v.laneIndex);
+  } else if (v.turnType === 'left') {
+    const dirMap = { 'E': 'N', 'N': 'W', 'W': 'S', 'S': 'E' };
+    v.turnStartDir = v.dir;
+    v.turnEndDir = dirMap[v.dir];
+    v.turnStartPos = { x: v.x, y: v.y };
+    v.turnEndPos = calculateTurnEndPosition(int, v.dir, v.turnType, v.laneIndex);
+  }
+}
+
+function calculateTurnEndPosition(int, startDir, turnType, laneIdx) {
+  const laneOffset = (laneIdx + 0.5) * LANE_WIDTH;
+  const endDir = turnType === 'right' 
+    ? { 'E': 'S', 'S': 'W', 'W': 'N', 'N': 'E' }[startDir]
+    : { 'E': 'N', 'N': 'W', 'W': 'S', 'S': 'E' }[startDir];
+  
+  let x, y;
+  if (endDir === 'E') {
+    x = int.x + ROAD_WIDTH/2 + 10;
+    y = int.y - LANES_PER_DIRECTION * LANE_WIDTH + laneOffset;
+  } else if (endDir === 'W') {
+    x = int.x - ROAD_WIDTH/2 - 10;
+    y = int.y + LANES_PER_DIRECTION * LANE_WIDTH - laneOffset;
+  } else if (endDir === 'N') {
+    y = int.y - ROAD_WIDTH/2 - 10;
+    x = int.x - LANES_PER_DIRECTION * LANE_WIDTH + laneOffset;
+  } else if (endDir === 'S') {
+    y = int.y + ROAD_WIDTH/2 + 10;
+    x = int.x + LANES_PER_DIRECTION * LANE_WIDTH - laneOffset;
+  }
+  
+  return { x, y };
+}
+
+function updateTurn(v, dt) {
+  const turnDuration = 0.8;
+  v.turnProgress += dt * simulationSpeed / turnDuration;
+  
+  if (v.turnProgress >= 1) {
+    v.isTurning = false;
+    v.dir = v.turnEndDir;
+    v.turnProgress = 0;
+    v.turnType = 'straight';
+    
+    v.x = v.turnEndPos.x;
+    v.y = v.turnEndPos.y;
+    
+    updateTargetAfterTurn(v);
+    return;
+  }
+  
+  const t = easeInOutCubic(v.turnProgress);
+  const startDir = v.turnStartDir;
+  const endDir = v.turnEndDir;
+  const center = v.turnCenter;
+  
+  const turnAngle = v.turnType === 'right' ? -Math.PI/2 : Math.PI/2;
+  const startAngle = getDirAngle(startDir);
+  const currentAngle = startAngle + turnAngle * t;
+  
+  let radius;
+  if (v.turnType === 'right') {
+    radius = LANES_PER_DIRECTION * LANE_WIDTH - (v.laneIndex + 0.5) * LANE_WIDTH - 5;
+  } else {
+    radius = LANES_PER_DIRECTION * LANE_WIDTH + (v.laneIndex + 0.5) * LANE_WIDTH + 5;
+  }
+  
+  v.x = center.x + Math.cos(currentAngle) * radius;
+  v.y = center.y + Math.sin(currentAngle) * radius;
+}
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function getDirAngle(dir) {
+  switch(dir) {
+    case 'E': return 0;
+    case 'S': return Math.PI / 2;
+    case 'W': return Math.PI;
+    case 'N': return -Math.PI / 2;
+  }
+  return 0;
+}
+
+function updateTargetAfterTurn(v) {
+  v.targetIntersections = [];
+  v.currentIntersection = 0;
+  v.passedCurrent = false;
+  
+  for (const name of INT_NAMES) {
+    const int = INTERSECTIONS[name];
+    let dist;
+    if (v.dir === 'E') dist = int.x - v.x;
+    else if (v.dir === 'W') dist = v.x - int.x;
+    else if (v.dir === 'N') dist = v.y - int.y;
+    else if (v.dir === 'S') dist = int.y - v.y;
+    
+    if (dist > ROAD_WIDTH) v.targetIntersections.push(name);
+  }
+  
+  v.targetIntersections.sort((a, b) => {
+    const da = getDistanceTo(v, a);
+    const db = getDistanceTo(v, b);
+    return da - db;
+  });
+}
+
+function getDistanceTo(v, intName) {
+  const int = INTERSECTIONS[intName];
+  if (v.dir === 'E') return int.x - v.x;
+  if (v.dir === 'W') return v.x - int.x;
+  if (v.dir === 'N') return v.y - int.y;
+  if (v.dir === 'S') return int.y - v.y;
+  return 9999;
+}
+
+// ===== 相位更新 =====
+function updatePhases(dt) {
+  INT_NAMES.forEach(name => {
+    const state = intersectionStates[name];
+    if (state.phaseTimer > 0) {
+      state.phaseTimer -= dt * simulationSpeed;
+      
+      if (state.phaseTimer <= 0) {
+        if (state.phaseState === 'green') {
+          state.phaseState = 'yellow';
+          state.phaseTimer = 3;
+        } else if (state.phaseState === 'yellow') {
+          state.phaseState = 'allred';
+          state.phaseTimer = 1;
+        } else if (state.phaseState === 'allred') {
+          // 切换方向
+          const hasNS = state.waitingNS > 0 || state.incomingVehicles.some(v => 
+            v.direction === 'N' || v.direction === 'S');
+          const hasEW = state.waitingEW > 0 || state.incomingVehicles.some(v =>
+            v.direction === 'E' || v.direction === 'W');
+          
+          if (hasNS && !hasEW) {
+            state.currentPhase = 'NS';
+            state.phaseState = 'green';
+            state.phaseTimer = 20;
+          } else if (hasEW && !hasNS) {
+            state.currentPhase = 'EW';
+            state.phaseState = 'green';
+            state.phaseTimer = 20;
+          } else {
+            state.currentPhase = state.currentPhase === 'NS' ? 'EW' : 'NS';
+            state.phaseState = 'green';
+            state.phaseTimer = 15;
+          }
+        }
+      }
+    } else if (state.phaseState === 'green') {
+      // 绿灯常亮，检查是否有车
+      const hasVehicles = state.waitingNS > 0 || state.waitingEW > 0 || 
+                          state.incomingVehicles.length > 0;
+      if (!hasVehicles) {
+        // 无车，保持绿灯（哪个方向有车亮哪个）
+        state.phaseTimer = 5; // 5秒检查一次
+      }
+    }
+  });
+}
+
+// ===== 绘制 =====
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  
+  // 背景
+  ctx.fillStyle = '#0d1424';
+  ctx.fillRect(0, 0, W, H);
+  
+  // 网格背景
+  ctx.strokeStyle = 'rgba(0, 212, 255, 0.05)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let y = 0; y < H; y += 40) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+  
+  // 建筑物/区域背景
+  drawBuildings();
+  
+  // 绘制道路
+  drawRoads();
+  
+  // 绘制路口
+  drawIntersections();
+  
+  // 绘制车辆
+  drawVehicles();
+}
+
+function drawBuildings() {
+  const buildings = [
+    { x: 50, y: 50, w: 180, h: 120 },
+    { x: 360, y: 50, w: 220, h: 120 },
+    { x: 700, y: 50, w: 160, h: 120 },
+    { x: 50, y: 280, w: 180, h: 120 },
+    { x: 700, y: 280, w: 160, h: 120 },
+    { x: 50, y: 500, w: 180, h: 80 },
+    { x: 360, y: 500, w: 220, h: 80 },
+    { x: 700, y: 500, w: 160, h: 80 },
+  ];
+  
+  buildings.forEach(b => {
+    ctx.fillStyle = '#121a2e';
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    
+    // 窗户
+    ctx.fillStyle = 'rgba(0, 212, 255, 0.08)';
+    for (let wy = b.y + 10; wy < b.y + b.h - 10; wy += 15) {
+      for (let wx = b.x + 10; wx < b.x + b.w - 10; wx += 18) {
+        if (Math.random() > 0.4) {
+          ctx.fillRect(wx, wy, 10, 8);
+        }
+      }
+    }
+  });
+}
+
+function drawRoads() {
+  ctx.fillStyle = '#1a2332';
+  
+  H_ROADS.forEach(y => {
+    ctx.fillRect(0, y - ROAD_WIDTH/2, W, ROAD_WIDTH);
+  });
+  
+  V_ROADS.forEach(x => {
+    ctx.fillRect(x - ROAD_WIDTH/2, 0, ROAD_WIDTH, H);
+  });
+  
+  ctx.strokeStyle = 'rgba(255, 215, 0, 0.6)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([]);
+  
+  H_ROADS.forEach(y => {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  });
+  
+  V_ROADS.forEach(x => {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  });
+  
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([12, 8]);
+  
+  H_ROADS.forEach(y => {
+    for (let i = 1; i < LANES_PER_DIRECTION; i++) {
+      const offsetUp = -LANES_PER_DIRECTION * LANE_WIDTH + i * LANE_WIDTH;
+      ctx.beginPath();
+      ctx.moveTo(0, y + offsetUp);
+      ctx.lineTo(W, y + offsetUp);
+      ctx.stroke();
+      
+      const offsetDown = LANES_PER_DIRECTION * LANE_WIDTH - i * LANE_WIDTH;
+      ctx.beginPath();
+      ctx.moveTo(0, y + offsetDown);
+      ctx.lineTo(W, y + offsetDown);
+      ctx.stroke();
+    }
+  });
+  
+  V_ROADS.forEach(x => {
+    for (let i = 1; i < LANES_PER_DIRECTION; i++) {
+      const offsetLeft = -LANES_PER_DIRECTION * LANE_WIDTH + i * LANE_WIDTH;
+      ctx.beginPath();
+      ctx.moveTo(x + offsetLeft, 0);
+      ctx.lineTo(x + offsetLeft, H);
+      ctx.stroke();
+      
+      const offsetRight = LANES_PER_DIRECTION * LANE_WIDTH - i * LANE_WIDTH;
+      ctx.beginPath();
+      ctx.moveTo(x + offsetRight, 0);
+      ctx.lineTo(x + offsetRight, H);
+      ctx.stroke();
+    }
+  });
+  
+  ctx.setLineDash([]);
+  
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+  ctx.lineWidth = 2;
+  
+  H_ROADS.forEach(y => {
+    ctx.beginPath();
+    ctx.moveTo(0, y - ROAD_WIDTH/2);
+    ctx.lineTo(W, y - ROAD_WIDTH/2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, y + ROAD_WIDTH/2);
+    ctx.lineTo(W, y + ROAD_WIDTH/2);
+    ctx.stroke();
+  });
+  
+  V_ROADS.forEach(x => {
+    ctx.beginPath();
+    ctx.moveTo(x - ROAD_WIDTH/2, 0);
+    ctx.lineTo(x - ROAD_WIDTH/2, H);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + ROAD_WIDTH/2, 0);
+    ctx.lineTo(x + ROAD_WIDTH/2, H);
+    ctx.stroke();
+  });
+  
+  drawIntersectionMarkings();
+}
+
+function drawIntersectionMarkings() {
+  INT_NAMES.forEach(name => {
+    const int = INTERSECTIONS[name];
+    const halfRoad = ROAD_WIDTH / 2;
+    const zebraWidth = 18;
+    const zebraGap = 10;
+    
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+    
+    for (let side of ['N', 'S', 'W', 'E']) {
+      let startX, startY, endX, endY, isHorizontal;
+      
+      if (side === 'N') {
+        startX = int.x - halfRoad + 5;
+        endX = int.x + halfRoad - 5;
+        startY = int.y - halfRoad - zebraWidth;
+        isHorizontal = true;
+      } else if (side === 'S') {
+        startX = int.x - halfRoad + 5;
+        endX = int.x + halfRoad - 5;
+        startY = int.y + halfRoad;
+        isHorizontal = true;
+      } else if (side === 'W') {
+        startY = int.y - halfRoad + 5;
+        endY = int.y + halfRoad - 5;
+        startX = int.x - halfRoad - zebraWidth;
+        isHorizontal = false;
+      } else {
+        startY = int.y - halfRoad + 5;
+        endY = int.y + halfRoad - 5;
+        startX = int.x + halfRoad;
+        isHorizontal = false;
+      }
+      
+      if (isHorizontal) {
+        const length = endX - startX;
+        const numStripes = Math.floor(length / zebraGap);
+        for (let i = 0; i < numStripes; i++) {
+          const sx = startX + i * zebraGap;
+          if (sx + 6 < endX) {
+            ctx.fillRect(sx, startY, 6, zebraWidth);
+          }
+        }
+      } else {
+        const length = endY - startY;
+        const numStripes = Math.floor(length / zebraGap);
+        for (let i = 0; i < numStripes; i++) {
+          const sy = startY + i * zebraGap;
+          if (sy + 6 < endY) {
+            ctx.fillRect(startX, sy, zebraWidth, 6);
+          }
+        }
+      }
+    }
+    
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([]);
+    
+    ctx.beginPath();
+    ctx.moveTo(int.x - halfRoad, int.y - halfRoad - 2);
+    ctx.lineTo(int.x + halfRoad, int.y - halfRoad - 2);
+    ctx.stroke();
+    
+    ctx.beginPath();
+    ctx.moveTo(int.x - halfRoad, int.y + halfRoad + 2);
+    ctx.lineTo(int.x + halfRoad, int.y + halfRoad + 2);
+    ctx.stroke();
+    
+    ctx.beginPath();
+    ctx.moveTo(int.x - halfRoad - 2, int.y - halfRoad);
+    ctx.lineTo(int.x - halfRoad - 2, int.y + halfRoad);
+    ctx.stroke();
+    
+    ctx.beginPath();
+    ctx.moveTo(int.x + halfRoad + 2, int.y - halfRoad);
+    ctx.lineTo(int.x + halfRoad + 2, int.y + halfRoad);
+    ctx.stroke();
+  });
+}
+
+function drawIntersections() {
+  INT_NAMES.forEach(name => {
+    const int = INTERSECTIONS[name];
+    const state = intersectionStates[name];
+    
+    const isNSGreen = state.currentPhase === 'NS' && state.phaseState === 'green';
+    const isEWGreen = state.currentPhase === 'EW' && state.phaseState === 'green';
+    const isYellow = state.phaseState === 'yellow';
+    const isAllRed = state.phaseState === 'allred';
+    
+    let glowColor = 'rgba(255, 204, 0, 0.12)';
+    let borderColor = 'rgba(255, 204, 0, 0.6)';
+    if (isNSGreen || isEWGreen) {
+      glowColor = isNSGreen ? 'rgba(0, 255, 136, 0.18)' : 'rgba(0, 212, 255, 0.18)';
+      borderColor = isNSGreen ? 'rgba(0, 255, 136, 0.7)' : 'rgba(0, 212, 255, 0.7)';
+    } else if (isAllRed) {
+      glowColor = 'rgba(255, 51, 102, 0.12)';
+      borderColor = 'rgba(255, 51, 102, 0.6)';
+    }
+    
+    ctx.fillStyle = glowColor;
+    ctx.fillRect(int.x - ROAD_WIDTH/2, int.y - ROAD_WIDTH/2, ROAD_WIDTH, ROAD_WIDTH);
+    
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(int.x - ROAD_WIDTH/2, int.y - ROAD_WIDTH/2, ROAD_WIDTH, ROAD_WIDTH);
+    
+    drawDirectionArrows(int, state);
+    
+    drawTrafficLight(int.x - ROAD_WIDTH/2 - 22, int.y - ROAD_WIDTH/2 - 30, state, 'N');
+    drawTrafficLight(int.x + ROAD_WIDTH/2 + 10, int.y - ROAD_WIDTH/2 - 30, state, 'N');
+    drawTrafficLight(int.x - ROAD_WIDTH/2 - 22, int.y + ROAD_WIDTH/2 + 10, state, 'S');
+    drawTrafficLight(int.x + ROAD_WIDTH/2 + 10, int.y + ROAD_WIDTH/2 + 10, state, 'S');
+    
+    drawTrafficLight(int.x - ROAD_WIDTH/2 - 30, int.y - ROAD_WIDTH/2 - 12, state, 'W');
+    drawTrafficLight(int.x - ROAD_WIDTH/2 - 30, int.y + ROAD_WIDTH/2 - 18, state, 'W');
+    drawTrafficLight(int.x + ROAD_WIDTH/2 + 18, int.y - ROAD_WIDTH/2 - 12, state, 'E');
+    drawTrafficLight(int.x + ROAD_WIDTH/2 + 18, int.y + ROAD_WIDTH/2 - 18, state, 'E');
+    
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 14px "Orbitron", sans-serif';
+    ctx.fillText(name, int.x - 14, int.y + 5);
+  });
+}
+
+function drawDirectionArrows(int, state) {
+  const isNSGreen = state.currentPhase === 'NS' && state.phaseState === 'green';
+  const isEWGreen = state.currentPhase === 'EW' && state.phaseState === 'green';
+  
+  ctx.lineWidth = 3;
+  
+  if (isNSGreen) {
+    ctx.strokeStyle = 'rgba(0, 255, 136, 0.6)';
+    ctx.fillStyle = 'rgba(0, 255, 136, 0.4)';
+    
+    ctx.beginPath();
+    ctx.moveTo(int.x - 8, int.y - 25);
+    ctx.lineTo(int.x, int.y - 38);
+    ctx.lineTo(int.x + 8, int.y - 25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    
+    ctx.beginPath();
+    ctx.moveTo(int.x - 8, int.y + 25);
+    ctx.lineTo(int.x, int.y + 38);
+    ctx.lineTo(int.x + 8, int.y + 25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  
+  if (isEWGreen) {
+    ctx.strokeStyle = 'rgba(0, 212, 255, 0.6)';
+    ctx.fillStyle = 'rgba(0, 212, 255, 0.4)';
+    
+    ctx.beginPath();
+    ctx.moveTo(int.x - 25, int.y - 8);
+    ctx.lineTo(int.x - 38, int.y);
+    ctx.lineTo(int.x - 25, int.y + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    
+    ctx.beginPath();
+    ctx.moveTo(int.x + 25, int.y - 8);
+    ctx.lineTo(int.x + 38, int.y);
+    ctx.lineTo(int.x + 25, int.y + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  
+  if (state.phaseState === 'yellow') {
+    ctx.strokeStyle = 'rgba(255, 204, 0, 0.8)';
+    ctx.fillStyle = 'rgba(255, 204, 0, 0.5)';
+    ctx.font = 'bold 12px "Orbitron", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚠', int.x, int.y - 28);
+    ctx.textAlign = 'left';
+  }
+}
+
+function drawTrafficLight(x, y, state, direction) {
+  const size = 12;
+  const gap = 4;
+  
+  const isNSDir = (direction === 'N' || direction === 'S');
+  
+  const isGreen = (isNSDir && state.currentPhase === 'NS' && state.phaseState === 'green') ||
+                  (!isNSDir && state.currentPhase === 'EW' && state.phaseState === 'green');
+  const isRed = (isNSDir && state.currentPhase === 'EW' && state.phaseState === 'green') ||
+                (!isNSDir && state.currentPhase === 'NS' && state.phaseState === 'green') ||
+                state.phaseState === 'allred';
+  const isYellow = state.phaseState === 'yellow';
+  
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+  ctx.fillRect(x - 3, y - 3, size + 6, size * 3 + gap * 2 + 6);
+  
+  ctx.strokeStyle = 'rgba(100, 100, 100, 0.5)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 3, y - 3, size + 6, size * 3 + gap * 2 + 6);
+  
+  ctx.beginPath();
+  ctx.arc(x + size/2, y + size/2, size/2, 0, Math.PI * 2);
+  ctx.fillStyle = isRed ? '#ff3366' : 'rgba(70, 70, 70, 0.6)';
+  ctx.fill();
+  if (isRed) {
+    ctx.shadowColor = '#ff3366';
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  
+  ctx.beginPath();
+  ctx.arc(x + size/2, y + size + gap + size/2, size/2, 0, Math.PI * 2);
+  ctx.fillStyle = isYellow ? '#ffcc00' : 'rgba(70, 70, 70, 0.6)';
+  ctx.fill();
+  if (isYellow) {
+    ctx.shadowColor = '#ffcc00';
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  
+  ctx.beginPath();
+  ctx.arc(x + size/2, y + (size + gap) * 2 + size/2, size/2, 0, Math.PI * 2);
+  ctx.fillStyle = isGreen ? '#00ff88' : 'rgba(70, 70, 70, 0.6)';
+  ctx.fill();
+  if (isGreen) {
+    ctx.shadowColor = '#00ff88';
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+function drawVehicles() {
+  vehicles.forEach(v => {
+    ctx.save();
+    ctx.translate(v.x, v.y);
+    
+    // 计算旋转角度
+    let angle = 0;
+    if (v.dir === 'E') angle = 0;
+    else if (v.dir === 'S') angle = Math.PI / 2;
+    else if (v.dir === 'W') angle = Math.PI;
+    else if (v.dir === 'N') angle = -Math.PI / 2;
+    
+    // 转弯中用插值角度
+    if (v.isTurning) {
+      const startAngle = getDirAngle(v.turnStartDir);
+      const turnAngle = v.turnType === 'right' ? -Math.PI/2 : Math.PI/2;
+      angle = startAngle + turnAngle * v.turnProgress;
+    }
+    
+    ctx.rotate(angle);
+    
+    // 车身
+    ctx.fillStyle = v.color;
+    ctx.shadowColor = v.color;
+    ctx.shadowBlur = v.status === 'waiting' ? 0 : 4;
+    ctx.fillRect(-12, -7, 24, 14);
+    
+    // 车窗
+    ctx.fillStyle = 'rgba(100, 180, 255, 0.5)';
+    ctx.fillRect(4, -5, 6, 10);
+    
+    // 刹车灯
+    if (v.status === 'waiting') {
+      ctx.fillStyle = '#ff3333';
+      ctx.fillRect(-11, -4, 2, 8);
+    }
+    
+    ctx.shadowBlur = 0;
+    ctx.restore();
+    
+    // 目标指示
+    if (v.targetIntersections.length > 0) {
+      const nextInt = v.targetIntersections[0];
+      const int = INTERSECTIONS[nextInt];
+      ctx.strokeStyle = v.color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.globalAlpha = 0.4;
+      ctx.beginPath();
+      ctx.moveTo(v.x, v.y);
+      ctx.lineTo(int.x, int.y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
+    }
+  });
+}
+
+// ===== UI更新 =====
+function updateUI() {
+  document.getElementById('totalVehicles').textContent = vehicles.length;
+  document.getElementById('passedVehicles').textContent = totalPassed;
+  if (totalPassed > 0) {
+    document.getElementById('avgWait').textContent = (totalWaitTime / totalPassed).toFixed(1);
+  }
+  
+  INT_NAMES.forEach(name => {
+    const state = intersectionStates[name];
+    const card = document.getElementById('int-' + name);
+    const nsLight = document.getElementById('light' + name + '-ns');
+    const ewLight = document.getElementById('light' + name + '-ew');
+    const info = document.getElementById('info' + name);
+    const veh = document.getElementById('veh' + name);
+    
+    card.classList.remove('ns-green', 'ew-green', 'yellow');
+    nsLight.className = 'int-light';
+    ewLight.className = 'int-light';
+    
+    if (state.phaseState === 'yellow') {
+      card.classList.add('yellow');
+      nsLight.classList.add('yellow');
+      ewLight.classList.add('yellow');
+      info.textContent = '黄灯过渡';
+    } else if (state.phaseState === 'allred') {
+      nsLight.classList.add('red');
+      ewLight.classList.add('red');
+      info.textContent = '全红清空';
+    } else if (state.currentPhase === 'NS') {
+      card.classList.add('ns-green');
+      nsLight.classList.add('green');
+      ewLight.classList.add('red');
+      info.textContent = '南北绿灯 ' + Math.ceil(state.phaseTimer) + 's';
+    } else {
+      card.classList.add('ew-green');
+      nsLight.classList.add('red');
+      ewLight.classList.add('green');
+      info.textContent = '东西绿灯 ' + Math.ceil(state.phaseTimer) + 's';
+    }
+    
+    const totalWaiting = state.waitingNS + state.waitingEW;
+    const incoming = state.incomingVehicles.length;
+    veh.textContent = '等待: ' + totalWaiting + ' / 来车: ' + incoming;
+  });
+  
+  const total = totalPassed + vehicles.filter(v => v.status === 'waiting').length;
+  if (total > 0) {
+    document.getElementById('passRate').textContent = 
+      Math.min(100, Math.round(totalPassed / total * 100));
+  }
+  
+  if (totalSimulationTime > 0) {
+    document.getElementById('greenTime').textContent = Math.floor(greenWaveTime);
+    const baseWait = 15;
+    const avgWaitNow = totalPassed > 0 ? (totalWaitTime / totalPassed) : 0;
+    const saved = Math.max(0, (baseWait - avgWaitNow) * totalPassed);
+    document.getElementById('savedTime').textContent = Math.floor(saved);
+  }
+  
+  const totalWaitingAll = INT_NAMES.reduce((sum, name) => 
+    sum + intersectionStates[name].waitingNS + intersectionStates[name].waitingEW, 0);
+  const congestionLevel = Math.min(100, totalWaitingAll * 4 + vehicles.length * 2);
+  document.getElementById('congestion').textContent = Math.floor(congestionLevel);
+}
+
+// ===== 日志 =====
+function addLog(message, type = 'msg') {
+  const time = new Date().toLocaleTimeString('zh-CN', { minute: '2-digit', second: '2-digit' });
+  logs.unshift({ time, message, type });
+  if (logs.length > 40) logs.pop();
+  
+  const logEl = document.getElementById('decisionLog');
+  logEl.innerHTML = logs.map(log => `
+    <div class="log-item">
+      <span class="log-time">[${log.time}]</span>
+      <span class="log-msg ${log.type}">${log.message}</span>
+    </div>
+  `).join('');
+}
+
+// ===== Web3区块链 =====
+function generateInitialBlocks() {
+  for (let i = 0; i < 5; i++) addBlock();
+}
+
+function addBlock() {
+  const hash = '0x' + Array.from({length: 16}, () => 
+    '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+  
+  blocks.unshift({
+    id: blocks.length + 1,
+    hash,
+    data: {
+      vehicles: totalPassed,
+      coordination: coordinationCount,
+      avgWait: totalPassed > 0 ? (totalWaitTime / totalPassed).toFixed(1) : 0
+    }
+  });
+  
+  if (blocks.length > 8) blocks.pop();
+  updateWeb3UI();
+}
+
+function updateWeb3UI() {
+  const chainEl = document.getElementById('web3Chain');
+  chainEl.innerHTML = blocks.map((b, i) => `
+    <div class="block-item ${i === 0 ? 'latest' : ''}">
+      <div class="block-id">#${b.id}</div>
+      <div class="block-hash">${b.hash}</div>
+      <div class="block-data">通行:${b.data.vehicles} 协同:${b.data.coordination}</div>
+    </div>
+  `).join('');
+}
+
+// ===== 控制函数 =====
+function updateSpeed() {
+  simulationSpeed = parseInt(document.getElementById('speedSlider').value);
+  document.getElementById('speedValue').textContent = simulationSpeed + 'x';
+}
+
+function updateDensity() {
+  trafficDensity = parseInt(document.getElementById('densitySlider').value);
+  const labels = ['极低', '低', '中', '高', '极高'];
+  document.getElementById('densityValue').textContent = labels[trafficDensity - 1];
+}
+
+function togglePause() {
+  isPaused = !isPaused;
+  document.getElementById('pauseBtn').textContent = isPaused ? '继续' : '暂停';
+}
+
+function resetSimulation() {
+  vehicles = [];
+  totalPassed = 0;
+  totalWaitTime = 0;
+  waitSamples = 0;
+  coordinationCount = 0;
+  logs = [];
+  blocks = [];
+  blockTimer = 0;
+  autoSpawnTimer = 0;
+  greenWaveTime = 0;
+  totalSimulationTime = 0;
+  
+  initIntersections();
+  generateInitialBlocks();
+  
+  document.getElementById('coordination').textContent = '0';
+  document.getElementById('greenTime').textContent = '0';
+  document.getElementById('savedTime').textContent = '0';
+  addLog('仿真已重置', 'msg');
+}
+
+// ===== 主循环 =====
+let lastTime = 0;
+
+function gameLoop(timestamp) {
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+  lastTime = timestamp;
+  
+  if (!isPaused) {
+    totalSimulationTime += dt * simulationSpeed;
+    
+    updateVehicles(dt);
+    updatePhases(dt);
+    updateUI();
+    
+    let greenCount = 0;
+    let prevPhase = null;
+    let isGreenWave = true;
+    
+    for (let i = 0; i < INT_NAMES.length; i++) {
+      const state = intersectionStates[INT_NAMES[i]];
+      if (state.phaseState === 'green') greenCount++;
+    }
+    
+    const allSamePhase = INT_NAMES.every(name => {
+      const s = intersectionStates[name];
+      return s.phaseState === 'green' && s.currentPhase === intersectionStates['NW'].currentPhase;
+    });
+    
+    if (allSamePhase && greenCount >= 3) {
+      greenWaveTime += dt * simulationSpeed;
+    }
+    
+    autoSpawnTimer += dt * simulationSpeed;
+    const spawnInterval = 3 / trafficDensity;
+    if (autoSpawnTimer > spawnInterval) {
+      spawnRandom();
+      autoSpawnTimer = 0;
+    }
+    
+    blockTimer += dt * simulationSpeed;
+    if (blockTimer > 15) {
+      addBlock();
+      blockTimer = 0;
+    }
+  }
+  
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+// ===== 初始化 =====
+initIntersections();
+generateInitialBlocks();
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
